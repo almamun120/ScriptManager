@@ -1,0 +1,72 @@
+name: Native binaries
+
+# Builds FFmpeg/FFprobe for Android and publishes them, together with manifest.json,
+# as assets of one GitHub Release (default tag: "binaries"). The app downloads from that manifest:
+#   https://github.com/<owner>/<repo>/releases/download/binaries/manifest.json
+# See docs/BINARY_PACKAGES.md. This workflow has not been run by the author.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ffmpeg_version:
+        description: FFmpeg release tag without the leading "n" (must exist as n<version> in FFmpeg/FFmpeg)
+        required: true
+        default: "7.1.1"
+      release_tag:
+        description: Release tag that holds the packages and manifest.json
+        required: true
+        default: binaries
+
+permissions:
+  contents: write
+
+jobs:
+  ffmpeg:
+    name: FFmpeg ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build FFmpeg and FFprobe
+        run: bash native/build_ffmpeg.sh "${{ inputs.ffmpeg_version }}" "${{ matrix.abi }}" "$PWD/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.abi }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  manifest:
+    name: Publish packages and manifest
+    needs: ffmpeg
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ffmpeg-*
+          merge-multiple: true
+          path: dist
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Binary packages" \
+              --notes "Packages and manifest.json used by the app's Binary Manager."
+          gh release upload "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Build and upload manifest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          python3 native/make_manifest.py \
+            --repo "$GITHUB_REPOSITORY" --tag "$TAG" --dist dist \
+            --extra native/extra-packages.json --out manifest.json
+          cat manifest.json
+          gh release upload "$TAG" manifest.json --repo "$GITHUB_REPOSITORY" --clobber
