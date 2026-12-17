@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -163,25 +164,51 @@ private fun TextControl(
 ) {
     var reveal by remember { mutableStateOf(false) }
     val support = error ?: def.description.orEmpty().ifEmpty { if (def.control == ControlType.SECRET) "Never saved on this device." else "" }
+    val placeholderText: String? = def.placeholder
+    val prefixText: String? = def.prefix
+    val suffixText: String? = def.suffix
+    val placeholderSlot: (@Composable () -> Unit)? = if (placeholderText != null) {
+        { Text(placeholderText) }
+    } else null
+    val prefixSlot: (@Composable () -> Unit)? = if (prefixText != null) {
+        { Text(prefixText) }
+    } else null
+    val suffixSlot: (@Composable () -> Unit)? = if (suffixText != null) {
+        { Text(suffixText) }
+    } else null
+    val supportSlot: (@Composable () -> Unit)? = if (support.isNotEmpty()) {
+        { Text(support) }
+    } else null
+    val trailingSlot: (@Composable () -> Unit)? = if (mask) {
+        { TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide" else "Show") } }
+    } else null
+    val textStyle: TextStyle = if (mono) {
+        MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+    } else {
+        MaterialTheme.typography.bodyLarge
+    }
+    val transformation: VisualTransformation =
+        if (mask && !reveal) PasswordVisualTransformation() else VisualTransformation.None
+
     OutlinedTextField(
         value = value,
-        onValueChange = { text -> onChange(if (allowed == null) text else text.filter { it in allowed }) },
+        // The explicit String type selects the String overload of OutlinedTextField.
+        onValueChange = { text: String ->
+            onChange(if (allowed == null) text else text.filter { ch: Char -> ch in allowed })
+        },
         label = { Text(title(def)) },
-        placeholder = def.placeholder?.let { p -> @Composable { Text(p) } },
-        prefix = def.prefix?.let { p -> @Composable { Text(p) } },
-        suffix = def.suffix?.let { s -> @Composable { Text(s) } },
+        placeholder = placeholderSlot,
+        prefix = prefixSlot,
+        suffix = suffixSlot,
         singleLine = singleLine,
         minLines = if (singleLine) 1 else minLines,
         enabled = enabled,
         isError = error != null,
-        supportingText = if (support.isNotEmpty()) @Composable { Text(support) } else null,
-        visualTransformation = if (mask && !reveal) PasswordVisualTransformation() else VisualTransformation.None,
+        supportingText = supportSlot,
+        visualTransformation = transformation,
         keyboardOptions = KeyboardOptions(keyboardType = if (mask) KeyboardType.Password else keyboard),
-        textStyle = if (mono) MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
-        else MaterialTheme.typography.bodyLarge,
-        trailingIcon = if (mask) @Composable {
-            TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide" else "Show") }
-        } else null,
+        textStyle = textStyle,
+        trailingIcon = trailingSlot,
         modifier = Modifier.fillMaxWidth()
     )
 }

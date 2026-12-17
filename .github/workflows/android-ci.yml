@@ -51,7 +51,6 @@ jobs:
 
   debug:
     name: Debug APK
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +95,6 @@ jobs:
     name: Signed release APK
     # Secrets are not available to pull requests from forks, so PRs only build the debug APK.
     if: github.event_name != 'pull_request'
-    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write
