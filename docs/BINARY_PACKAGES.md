@@ -43,7 +43,7 @@ Set the manifest URL in the app (Settings > Binary manifest URL) or at build tim
 | `sha256` | 64 hex characters, mandatory |
 | `size` | optional, bytes; checked against the server's answer |
 | `format` | `zip` (unpacked) or `raw` (one file saved as-is, flat file name) |
-| `provides` | binaries from this package: `ffmpeg`, `ffprobe`, `ffplay`, `yt-dlp`, `aria2c`, `python3`. `path` is relative inside the package |
+| `provides` | binaries from this package: `ffmpeg`, `ffprobe`, `ffplay`, `yt-dlp`, `aria2c`, `python3`, `busybox`. `path` is relative inside the package |
 | `runner` | only for `yt-dlp`: must be `python3`. The app writes a launcher that runs the file through the Python runtime |
 | `executables` | extra relative paths that must be marked executable |
 
@@ -58,7 +58,7 @@ FFmpeg and FFprobe can share one package: each is tested and shown separately.
   `LD_LIBRARY_PATH` or similar, ship a small `#!/system/bin/sh` wrapper that finds its own directory
   (`dir=$(cd "$(dirname "$0")" && pwd)`) and `exec`s the real program.
 - `--version` (or `-version` for the FFmpeg tools) must exit with code 0 and print a recognizable version:
-  `ffmpeg version 7.1`, `ffprobe version 7.1`, `aria2 version 1.37.0`, `Python 3.12.4`, or a yt-dlp date `2025.01.15`.
+  `ffmpeg version 7.1`, `ffprobe version 7.1`, `aria2 version 1.37.0`, `Python 3.12.4`, `BusyBox v1.36.1 ...` (the test runs `busybox --help`), or a yt-dlp date `2025.01.15`.
   Installation fails if this test does not pass.
 - Files inside a ZIP must use relative paths without `..`. Limits: 5000 files, 1 GB per file, 2 GB total.
 

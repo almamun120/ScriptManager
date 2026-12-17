@@ -47,9 +47,7 @@ import app.scriptmanager.domain.model.ValidationIssue
 import app.scriptmanager.domain.model.WorkingDirMode
 import app.scriptmanager.domain.variables.VariableSamples
 import app.scriptmanager.ui.components.EmptyState
-
-private const val SHELL_TEMPLATE =
-    "#!/bin/sh\n# Installed binaries will be on PATH when the profile runs.\necho \"Hello from Script Manager\"\n"
+import app.scriptmanager.ui.editor.ScriptEditor
 
 @Composable
 fun ProfileEditorScreen(profileId: String?, onClose: () -> Unit) {
@@ -138,15 +136,12 @@ fun ProfileEditorScreen(profileId: String?, onClose: () -> Unit) {
         EditorField("Script file name", state.scriptFilename, fieldError("script_filename")) { v ->
             viewModel.edit { it.copy(scriptFilename = v) }
         }
-        EditorField(
-            "Script content", state.scriptContent, fieldError("script"),
-            singleLine = false, minLines = 10, monospace = true
-        ) { v -> viewModel.edit { it.copy(scriptContent = v) } }
-        if (state.scriptContent.isBlank()) {
-            TextButton(onClick = { viewModel.edit { it.copy(scriptContent = SHELL_TEMPLATE) } }) {
-                Text("Insert shell template")
-            }
-        }
+        ScriptEditor(
+            value = state.scriptContent,
+            onValueChange = { v -> viewModel.edit { it.copy(scriptContent = v) } },
+            fileName = state.scriptFilename,
+            errorText = fieldError("script")
+        )
 
         Text("Execution settings", style = MaterialTheme.typography.titleMedium)
         EditorField(

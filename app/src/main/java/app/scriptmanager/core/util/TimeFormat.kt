@@ -8,6 +8,10 @@ object TimeFormat {
     fun dateTime(epochMillis: Long): String =
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(epochMillis))
 
+    /** Time of day for log lines, e.g. 14:03:09. */
+    fun clock(epochMillis: Long): String =
+        java.text.SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date(epochMillis))
+
     /** Formats a duration as e.g. "1h 02m 03s", "4m 05s" or "6s". */
     fun duration(millis: Long): String {
         val totalSeconds = (millis.coerceAtLeast(0L)) / 1000

@@ -150,6 +150,21 @@ interface HistoryDao {
     )
     suspend fun activeCountFor(profileId: String): Int
 
+    @Query("SELECT * FROM execution_history WHERE status IN ('STARTING','RUNNING','PAUSED','STOPPING')")
+    suspend fun getActive(): List<ExecutionHistoryEntity>
+
+    @Query("SELECT * FROM execution_history WHERE id = :id")
+    suspend fun getById(id: Long): ExecutionHistoryEntity?
+
+    @Query("SELECT * FROM execution_history WHERE status NOT IN ('STARTING','RUNNING','PAUSED','STOPPING')")
+    suspend fun getFinished(): List<ExecutionHistoryEntity>
+
+    @Query("DELETE FROM execution_history WHERE id = :id AND status NOT IN ('STARTING','RUNNING','PAUSED','STOPPING')")
+    suspend fun deleteFinishedById(id: Long): Int
+
+    @Query("DELETE FROM execution_history WHERE status NOT IN ('STARTING','RUNNING','PAUSED','STOPPING')")
+    suspend fun deleteFinished(): Int
+
     @Insert
     suspend fun insert(entity: ExecutionHistoryEntity): Long
 

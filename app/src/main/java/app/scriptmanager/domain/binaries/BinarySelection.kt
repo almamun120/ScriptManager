@@ -77,6 +77,7 @@ object VersionOutputParser {
             }
             BinaryId.ARIA2C -> Regex("aria2 version (\\S+)").find(text)?.groupValues?.get(1)
             BinaryId.PYTHON3 -> Regex("Python (\\d+\\.\\d+\\.\\d+\\S*)").find(text)?.groupValues?.get(1)
+            BinaryId.BUSYBOX -> Regex("BusyBox v(\\S+)").find(text)?.groupValues?.get(1)
         }
     }
 }

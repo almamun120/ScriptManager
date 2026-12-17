@@ -31,3 +31,11 @@ object ProfileRoutes {
     /** Returns null for a new profile. */
     fun profileIdFrom(argument: String?): String? = argument?.takeIf { it != NEW }
 }
+
+object TerminalRoutes {
+    const val HISTORY_ARG = "historyId"
+    const val PATTERN = "terminal?historyId={historyId}"
+
+    /** Opens the Terminal with the saved log of a finished run. */
+    fun history(historyId: Long): String = "terminal?historyId=$historyId"
+}

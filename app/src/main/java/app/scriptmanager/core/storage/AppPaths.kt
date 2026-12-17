@@ -27,6 +27,11 @@ class AppPaths(context: Context) {
 
     fun profileWorkDir(profileId: String): File = File(workDirsRoot, profileId)
 
+    /** Persistent HOME of a profile (tool caches live here, not in the working directory). */
+    fun profileHome(profileId: String): File = File(File(root, "home"), profileId)
+
+    val runsDir: File = File(tmpDir, "runs")
+
     /** Creates the directory layout. Call from a background thread. */
     fun ensureLayout() {
         listOf(binDir, binPackagesDir, binShimDir, binStagingDir, binDownloadsDir, scriptsDir, logsDir, tmpDir, downloadsDir, workDirsRoot).forEach { it.mkdirs() }

@@ -12,6 +12,14 @@ import app.scriptmanager.data.binaries.Downloader
 import app.scriptmanager.data.binaries.ManifestClient
 import app.scriptmanager.data.binaries.UpdateScheduler
 import app.scriptmanager.data.db.AppDatabase
+import app.scriptmanager.data.execution.AndroidSignals
+import app.scriptmanager.data.execution.LogReader
+import app.scriptmanager.data.execution.ProcessController
+import app.scriptmanager.data.execution.RealProcFs
+import app.scriptmanager.data.execution.SafStaging
+import app.scriptmanager.data.execution.ScriptEngine
+import app.scriptmanager.data.execution.ScriptRuntime
+import app.scriptmanager.data.execution.ServiceController
 import app.scriptmanager.data.files.ScriptStore
 import app.scriptmanager.data.repository.BinaryRepository
 import app.scriptmanager.data.repository.HistoryRepository
@@ -55,6 +63,23 @@ class AppContainer(context: Context) {
             scope = managerScope
         )
     }
+    val scriptEngine: ScriptEngine by lazy {
+        ScriptEngine(
+            paths = appPaths,
+            repository = profileRepository,
+            historyDao = database.historyDao(),
+            scriptStore = scriptStore,
+            resolver = workingDirResolver,
+            runtime = ScriptRuntime(appPaths, database.binaryDao()),
+            staging = SafStaging(appContext),
+            controller = ProcessController(AndroidSignals(), RealProcFs()),
+            serviceController = ServiceController(appContext),
+            scope = managerScope
+        )
+    }
+
+    val logReader: LogReader by lazy { LogReader() }
+
     val updateScheduler: UpdateScheduler by lazy { UpdateScheduler(appContext) }
 
     val viewModelFactory: ViewModelFactory by lazy { ViewModelFactory(this) }

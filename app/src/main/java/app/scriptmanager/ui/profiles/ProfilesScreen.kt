@@ -53,7 +53,10 @@ import app.scriptmanager.domain.model.ProfileSummary
 import app.scriptmanager.domain.model.WorkingDirMode
 import app.scriptmanager.domain.profile.ProfileSort
 import app.scriptmanager.ui.appViewModel
+import app.scriptmanager.domain.model.ExecutionState
 import app.scriptmanager.ui.components.EmptyState
+import app.scriptmanager.ui.components.RunControls
+import app.scriptmanager.ui.components.StateChip
 
 @Composable
 fun ProfilesScreen(
@@ -139,6 +142,10 @@ fun ProfilesScreen(
             items(state.profiles, key = { it.id }) { profile ->
                 ProfileCard(
                     profile = profile,
+                    runState = state.runs[profile.id]?.state ?: ExecutionState.IDLE,
+                    onPlay = { viewModel.play(profile.id) },
+                    onPush = { viewModel.push(profile.id) },
+                    onEnd = { viewModel.end(profile.id) },
                     onOpen = { onOpen(profile.id) },
                     onEdit = { onEdit(profile.id) },
                     onToggleEnabled = { viewModel.setEnabled(profile.id, it) },
@@ -216,6 +223,10 @@ private fun SortAndCategoryRow(state: ProfilesUiState, viewModel: ProfilesViewMo
 @Composable
 private fun ProfileCard(
     profile: ProfileSummary,
+    runState: ExecutionState,
+    onPlay: () -> Unit,
+    onPush: () -> Unit,
+    onEnd: () -> Unit,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
@@ -230,6 +241,7 @@ private fun ProfileCard(
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable(onClick = onOpen)
     ) {
+      Column {
         Row(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -263,8 +275,25 @@ private fun ProfileCard(
                 }
             }
         }
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            StateChip(runState)
+        }
+        RunControls(
+            state = runState,
+            profileEnabled = profile.enabled,
+            onPlay = onPlay,
+            onPush = onPush,
+            onEnd = onEnd,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+        )
+      }
     }
 }
+
 
 @Composable
 private fun ImportDialog(

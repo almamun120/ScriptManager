@@ -15,6 +15,8 @@ class ScriptStore(private val root: File) {
         return File(root, id)
     }
 
+    fun scriptPath(id: String, filename: String): File = scriptFile(id, filename)
+
     private fun scriptFile(id: String, filename: String): File {
         require(ProfileRules.FILENAME_REGEX.matches(filename)) { "Invalid script file name: $filename" }
         return File(profileDir(id), filename)

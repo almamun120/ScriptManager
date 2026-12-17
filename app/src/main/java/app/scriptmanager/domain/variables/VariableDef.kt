@@ -1,5 +1,21 @@
 package app.scriptmanager.domain.variables
 
+/** How a folder_picker's SAF folder is made available to the script (see the execution engine). */
+enum class StageDirection(val json: String) {
+    /** An empty staging folder is passed; files the script writes are copied to the chosen folder afterwards. */
+    OUT("out"),
+
+    /** The chosen folder's files are copied in before the run; nothing is copied back. */
+    IN("in"),
+
+    /** Copied in before the run and changed files copied back afterwards. */
+    BOTH("both");
+
+    companion object {
+        fun fromJson(name: String): StageDirection? = entries.firstOrNull { it.json == name }
+    }
+}
+
 data class OptionDef(val label: String, val value: String)
 
 data class ValidationRules(
@@ -42,7 +58,8 @@ data class VariableDef(
     val order: Int,
     val secret: Boolean,
     val action: ButtonAction?,
-    val index: Int
+    val index: Int,
+    val stageDirection: StageDirection = StageDirection.OUT
 ) {
     val isSecret: Boolean get() = secret || control.secret
 

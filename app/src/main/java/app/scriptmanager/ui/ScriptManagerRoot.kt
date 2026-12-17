@@ -22,6 +22,7 @@ import app.scriptmanager.ui.history.HistoryScreen
 import app.scriptmanager.ui.home.HomeScreen
 import app.scriptmanager.ui.navigation.AppDestination
 import app.scriptmanager.ui.navigation.ProfileRoutes
+import app.scriptmanager.ui.navigation.TerminalRoutes
 import app.scriptmanager.ui.profiles.ProfileDetailScreen
 import app.scriptmanager.ui.profiles.ProfileEditorScreen
 import app.scriptmanager.ui.profiles.ProfilesScreen
@@ -41,7 +42,7 @@ fun ScriptManagerRoot() {
                 NavigationBar {
                     AppDestination.entries.forEach { destination ->
                         NavigationBarItem(
-                            selected = currentRoute == destination.route,
+                            selected = currentRoute?.substringBefore('?') == destination.route,
                             onClick = {
                                 navController.navigate(destination.route) {
                                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -96,8 +97,20 @@ fun ScriptManagerRoot() {
                 )
             }
             composable(AppDestination.Binaries.route) { BinariesScreen() }
-            composable(AppDestination.Terminal.route) { TerminalScreen() }
-            composable(AppDestination.History.route) { HistoryScreen() }
+            composable(
+                route = TerminalRoutes.PATTERN,
+                arguments = listOf(
+                    navArgument(TerminalRoutes.HISTORY_ARG) {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    }
+                )
+            ) { entry ->
+                TerminalScreen(initialHistoryId = entry.arguments?.getLong(TerminalRoutes.HISTORY_ARG) ?: -1L)
+            }
+            composable(AppDestination.History.route) {
+                HistoryScreen(onOpenLog = { id -> navController.navigate(TerminalRoutes.history(id)) })
+            }
             composable(AppDestination.Settings.route) { SettingsScreen() }
         }
     }

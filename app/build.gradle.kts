@@ -15,8 +15,9 @@ android {
         // targetSdk 28 is intentional: apps targeting 29+ cannot execve() files
         // from their private data directory (SELinux W^X). See README.
         targetSdk = 28
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI overrides both: -PversionCode=<run number> -PversionName=<tag or dev version>.
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
 
         // Default binary manifest URL. Override with -PmanifestUrl=https://... (CI sets it).
         // The user can always replace it in Settings.
@@ -24,10 +25,30 @@ android {
         buildConfigField("String", "DEFAULT_MANIFEST_URL", "\"$manifestUrl\"")
     }
 
+    // Release signing comes only from environment variables (set by the CI workflow from GitHub Secrets).
+    // Nothing secret lives in the repository. Without them the release APK stays UNSIGNED.
+    val signingStorePath = System.getenv("SIGNING_STORE_FILE")
+    val signingStorePassword = System.getenv("SIGNING_STORE_PASSWORD")
+    val signingKeyAlias = System.getenv("SIGNING_KEY_ALIAS")
+    val signingKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+    val hasSigning = !signingStorePath.isNullOrBlank() && !signingStorePassword.isNullOrBlank() &&
+        !signingKeyAlias.isNullOrBlank() && !signingKeyPassword.isNullOrBlank()
+
+    signingConfigs {
+        if (hasSigning) {
+            create("release") {
+                storeFile = file(signingStorePath!!)
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Release signing is added in Phase 8 (GitHub Actions).
+            if (hasSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
 

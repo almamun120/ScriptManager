@@ -31,9 +31,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.scriptmanager.ScriptManagerApp
+import app.scriptmanager.domain.model.ExecutionState
 import app.scriptmanager.domain.model.IssueSeverity
 import app.scriptmanager.domain.model.WorkingDirMode
 import app.scriptmanager.ui.components.EmptyState
+import app.scriptmanager.ui.components.LiveOutput
+import app.scriptmanager.ui.components.RunControls
+import app.scriptmanager.ui.components.StateChip
 import app.scriptmanager.ui.dynamicui.DynamicForm
 
 @Composable
@@ -44,7 +48,7 @@ fun ProfileDetailScreen(profileId: String, onEdit: () -> Unit, onBack: () -> Uni
         factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                ProfileDetailViewModel(profileId, app.container.profileRepository) as T
+                ProfileDetailViewModel(profileId, app.container.profileRepository, app.container.scriptEngine) as T
         }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -90,13 +94,32 @@ fun ProfileDetailScreen(profileId: String, onEdit: () -> Unit, onBack: () -> Uni
                     "${profile.args.size} arguments, ${profile.env.size} environment variables",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Text(
-                    "PLAY / PUSH / END controls arrive with the execution engine (Phase 6).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
+
+        val runState = state.run?.state ?: ExecutionState.IDLE
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StateChip(runState)
+            state.run?.let { run ->
+                val details = listOfNotNull(
+                    run.pid?.let { "pid $it" },
+                    run.exitCode?.let { "exit code $it" }
+                ).joinToString(" · ")
+                if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        RunControls(
+            state = runState,
+            profileEnabled = profile.enabled,
+            onPlay = viewModel::play,
+            onPush = viewModel::push,
+            onEnd = viewModel::end
+        )
+        state.run?.message?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("Output", style = MaterialTheme.typography.titleMedium)
+        LiveOutput(state.output)
 
         state.variableIssues.forEach { issue ->
             Text(

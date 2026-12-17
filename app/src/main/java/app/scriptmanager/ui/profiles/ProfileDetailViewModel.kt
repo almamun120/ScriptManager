@@ -2,7 +2,10 @@ package app.scriptmanager.ui.profiles
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.scriptmanager.data.execution.RunInfo
+import app.scriptmanager.data.execution.ScriptEngine
 import app.scriptmanager.data.repository.ProfileRepository
+import app.scriptmanager.domain.execution.LogLine
 import app.scriptmanager.domain.model.IssueSeverity
 import app.scriptmanager.domain.model.ProfileDefinition
 import app.scriptmanager.domain.model.ValidationIssue
@@ -26,12 +29,15 @@ data class DetailUiState(
     val values: Map<String, String> = emptyMap(),
     val errors: Map<String, String> = emptyMap(),
     val message: String? = null,
-    val environmentPreview: List<String>? = null
+    val environmentPreview: List<String>? = null,
+    val run: RunInfo? = null,
+    val output: List<LogLine> = emptyList()
 )
 
 class ProfileDetailViewModel(
     private val profileId: String,
-    private val repository: ProfileRepository
+    private val repository: ProfileRepository,
+    private val engine: ScriptEngine
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DetailUiState())
@@ -39,15 +45,18 @@ class ProfileDetailViewModel(
     private var persistJob: Job? = null
 
     init {
+        viewModelScope.launch { engine.runs.collect { runs -> _state.update { it.copy(run = runs[profileId]) } } }
+        viewModelScope.launch { engine.output(profileId).lines.collect { lines -> _state.update { it.copy(output = lines) } } }
+        viewModelScope.launch { engine.events.collect { text -> _state.update { it.copy(message = text) } } }
         viewModelScope.launch {
             val profile = repository.load(profileId)
             if (profile == null) {
-                _state.value = DetailUiState(loading = false, notFound = true)
+                _state.update { it.copy(loading = false, notFound = true) }
                 return@launch
             }
             val parsed = VariableParser.parse(profile.variables)
             val stored = repository.loadValues(profileId)
-            _state.value = DetailUiState(
+            _state.value = _state.value.copy(
                 loading = false,
                 profile = profile,
                 defs = if (parsed.hasErrors) emptyList() else parsed.defs,
@@ -113,6 +122,15 @@ class ProfileDetailViewModel(
         }
         _state.update { it.copy(environmentPreview = lines) }
     }
+
+    /** Starts the script with the current form values (secrets stay in memory only). */
+    fun play() {
+        val s = _state.value
+        engine.play(profileId, s.values)
+    }
+
+    fun push() = engine.push(profileId)
+    fun end() = engine.end(profileId)
 
     fun dismissMessage() = _state.update { it.copy(message = null) }
 

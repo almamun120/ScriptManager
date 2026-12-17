@@ -2,6 +2,8 @@ package app.scriptmanager.ui.profiles
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.scriptmanager.data.execution.RunInfo
+import app.scriptmanager.data.execution.ScriptEngine
 import app.scriptmanager.data.repository.DeleteResult
 import app.scriptmanager.data.repository.ImportInspection
 import app.scriptmanager.data.repository.ImportOptions
@@ -33,10 +35,14 @@ data class ProfilesUiState(
     val message: String? = null,
     val importInspection: ImportInspection? = null,
     val pendingDelete: ProfileSummary? = null,
-    val busy: Boolean = false
+    val busy: Boolean = false,
+    val runs: Map<String, RunInfo> = emptyMap()
 )
 
-class ProfilesViewModel(private val repository: ProfileRepository) : ViewModel() {
+class ProfilesViewModel(
+    private val repository: ProfileRepository,
+    private val engine: ScriptEngine
+) : ViewModel() {
 
     private data class Transient(
         val message: String? = null,
@@ -51,7 +57,7 @@ class ProfilesViewModel(private val repository: ProfileRepository) : ViewModel()
     private val transient = MutableStateFlow(Transient())
     private var importFile: File? = null
 
-    val uiState: StateFlow<ProfilesUiState> = combine(
+    private val base: StateFlow<ProfilesUiState> = combine(
         repository.profiles, query, sort, categoryFilter, transient
     ) { all, q, s, c, t ->
         val categories = ProfileListing.categories(all)
@@ -69,6 +75,17 @@ class ProfilesViewModel(private val repository: ProfileRepository) : ViewModel()
             busy = t.busy
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfilesUiState())
+
+    val uiState: StateFlow<ProfilesUiState> = combine(base, engine.runs) { state, runs -> state.copy(runs = runs) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfilesUiState())
+
+    init {
+        viewModelScope.launch { engine.events.collect { text -> transient.update { it.copy(message = text) } } }
+    }
+
+    fun play(id: String) = engine.play(id)
+    fun push(id: String) = engine.push(id)
+    fun end(id: String) = engine.end(id)
 
     fun setQuery(value: String) { query.value = value }
     fun setSort(value: ProfileSort) { sort.value = value }

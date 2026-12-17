@@ -21,6 +21,7 @@ class ScriptManagerApp : Application() {
             container.appPaths.ensureLayout()
             container.updateScheduler.apply(container.settingsRepository.settings.first().autoUpdateCheck)
             container.binaryManager.initialize()
+            container.scriptEngine.initialize()
         }
     }
 }

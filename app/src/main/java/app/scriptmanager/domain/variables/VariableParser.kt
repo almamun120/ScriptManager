@@ -160,6 +160,12 @@ object VariableParser {
             }
         } else null
 
+        var stageDirection = StageDirection.OUT
+        readString("direction")?.let { name ->
+            if (control != ControlType.FOLDER_PICKER) err("\"direction\" only applies to folder_picker.")
+            else StageDirection.fromJson(name)?.let { stageDirection = it } ?: err("direction must be out, in or both.")
+        }
+
         val visibleIf = parseCondition(obj, "visible_if", ::err)
         val enabledIf = parseCondition(obj, "enabled_if", ::err)
 
@@ -188,7 +194,8 @@ object VariableParser {
             defaultValue = defaultValue, placeholder = placeholder, required = required,
             min = min, max = max, step = step, options = options, validation = validation,
             visibleIf = visibleIf, enabledIf = enabledIf, format = format, prefix = prefix, suffix = suffix,
-            group = group, order = order, secret = secret, action = action, index = index
+            group = group, order = order, secret = secret, action = action, index = index,
+            stageDirection = stageDirection
         )
         if (defaultValue != null && control.producesValue) {
             FormEngine.validateValue(def.copy(required = false), defaultValue)?.let {

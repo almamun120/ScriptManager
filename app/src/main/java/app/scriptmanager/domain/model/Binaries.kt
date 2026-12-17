@@ -20,7 +20,12 @@ enum class BinaryId(
         versionArgs = listOf("-version")
     ),
     ARIA2C("aria2c", "aria2c", true),
-    PYTHON3("python3", "Python runtime", true, "Required by yt-dlp.", isDependency = true);
+    PYTHON3("python3", "Python runtime", true, "Required by yt-dlp.", isDependency = true),
+    BUSYBOX(
+        "busybox", "BusyBox shell", true,
+        "Optional. Scripts run with BusyBox ash when it is installed, otherwise with the Android system shell.",
+        versionArgs = listOf("--help"), isDependency = true
+    );
 
     /** The binary that must be installed before this one works (yt-dlp runs on Python). */
     val requires: BinaryId?
@@ -69,5 +74,7 @@ data class HistoryEntry(
     val startedAt: Long,
     val endedAt: Long?,
     val status: ExecutionState,
-    val exitCode: Int?
+    val exitCode: Int?,
+    val profileId: String = "",
+    val logPath: String? = null
 )

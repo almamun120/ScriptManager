@@ -12,6 +12,7 @@ import app.scriptmanager.ui.history.HistoryViewModel
 import app.scriptmanager.ui.home.HomeViewModel
 import app.scriptmanager.ui.profiles.ProfilesViewModel
 import app.scriptmanager.ui.settings.SettingsViewModel
+import app.scriptmanager.ui.terminal.TerminalViewModel
 
 class ViewModelFactory(private val container: AppContainer) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
@@ -22,13 +23,19 @@ class ViewModelFactory(private val container: AppContainer) : ViewModelProvider.
             container.binaryRepository,
             container.historyRepository
         )
-        ProfilesViewModel::class.java -> ProfilesViewModel(container.profileRepository)
+        ProfilesViewModel::class.java -> ProfilesViewModel(container.profileRepository, container.scriptEngine)
         BinariesViewModel::class.java -> BinariesViewModel(
             container.binaryRepository,
             container.binaryManager,
             container.settingsRepository
         )
         HistoryViewModel::class.java -> HistoryViewModel(container.historyRepository)
+        TerminalViewModel::class.java -> TerminalViewModel(
+            container.scriptEngine,
+            container.historyRepository,
+            container.logReader,
+            container.settingsRepository
+        )
         SettingsViewModel::class.java -> SettingsViewModel(container.settingsRepository, container.appPaths, container.updateScheduler)
         else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
     } as T
