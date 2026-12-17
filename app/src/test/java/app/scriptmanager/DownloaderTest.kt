@@ -3,7 +3,6 @@ package app.scriptmanager
 import app.scriptmanager.data.binaries.DownloadException
 import app.scriptmanager.data.binaries.Downloader
 import app.scriptmanager.data.binaries.Hashing
-import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -15,9 +14,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.security.MessageDigest
 import java.util.Random
+import kotlin.concurrent.thread
 
 class DownloaderTest {
 
@@ -26,36 +28,34 @@ class DownloaderTest {
 
     private val data = ByteArray(300_000).also { Random(42).nextBytes(it) }
     private val rangeHeaders = mutableListOf<String?>()
-    private var server: HttpServer? = null
+    private var server: MiniServer? = null
 
     @After
     fun stopServer() {
-        server?.stop(0)
+        server?.close()
     }
 
     private fun serve(supportRange: Boolean = true, declaredLength: Int = data.size, body: ByteArray = data): String {
-        val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        http.createContext("/file") { exchange ->
-            val range = exchange.requestHeaders.getFirst("Range")
+        val mini = MiniServer { range ->
             synchronized(rangeHeaders) { rangeHeaders += range }
             if (range != null && supportRange) {
                 val start = range.removePrefix("bytes=").removeSuffix("-").toLong()
                 if (start >= body.size) {
-                    exchange.sendResponseHeaders(416, -1)
-                    exchange.close()
-                    return@createContext
+                    MiniResponse(416, emptyMap(), 0, ByteArray(0))
+                } else {
+                    MiniResponse(
+                        206,
+                        mapOf("Content-Range" to "bytes $start-${body.size - 1}/${body.size}"),
+                        body.size - start,
+                        body.copyOfRange(start.toInt(), body.size)
+                    )
                 }
-                exchange.responseHeaders.add("Content-Range", "bytes $start-${body.size - 1}/${body.size}")
-                exchange.sendResponseHeaders(206, (body.size - start))
-                exchange.responseBody.use { it.write(body, start.toInt(), body.size - start.toInt()) }
             } else {
-                exchange.sendResponseHeaders(200, declaredLength.toLong())
-                exchange.responseBody.use { it.write(body) }
+                MiniResponse(200, emptyMap(), declaredLength.toLong(), body)
             }
         }
-        http.start()
-        server = http
-        return "http://127.0.0.1:${http.address.port}/file"
+        server = mini
+        return "http://127.0.0.1:${mini.port}/file"
     }
 
     private val plain = Downloader(requireHttps = false)
@@ -146,5 +146,67 @@ class DownloaderTest {
         file.writeBytes(data)
         val expected = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
         assertEquals(expected, Hashing.sha256(file))
+    }
+}
+
+private class MiniResponse(val status: Int, val headers: Map<String, String>, val declaredLength: Long, val body: ByteArray)
+
+/**
+ * A tiny HTTP/1.1 server on a plain socket. The JDK's com.sun.net.httpserver is not visible to
+ * Android unit tests (they compile against android.jar), so the test brings its own.
+ * It declares Content-Length from [MiniResponse.declaredLength], which may be larger than the body
+ * to simulate a connection that ends early.
+ */
+private class MiniServer(private val handler: (range: String?) -> MiniResponse) : AutoCloseable {
+    private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    val port: Int get() = socket.localPort
+
+    init {
+        thread(isDaemon = true, name = "mini-http-accept") {
+            while (!socket.isClosed) {
+                val client = try {
+                    socket.accept()
+                } catch (e: IOException) {
+                    break
+                }
+                thread(isDaemon = true, name = "mini-http-client") { handle(client) }
+            }
+        }
+    }
+
+    private fun handle(client: Socket) {
+        try {
+            client.use {
+                val reader = it.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                if (reader.readLine() == null) return
+                var range: String? = null
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
+                    if (line.startsWith("Range:", ignoreCase = true)) range = line.substringAfter(':').trim()
+                }
+                val response = handler(range)
+                val reason = when (response.status) {
+                    200 -> "OK"
+                    206 -> "Partial Content"
+                    416 -> "Range Not Satisfiable"
+                    else -> "Status"
+                }
+                val head = StringBuilder("HTTP/1.1 ${response.status} $reason\r\n")
+                response.headers.forEach { (name, value) -> head.append("$name: $value\r\n") }
+                head.append("Content-Length: ${response.declaredLength}\r\n")
+                head.append("Connection: close\r\n\r\n")
+                val out = it.getOutputStream()
+                out.write(head.toString().toByteArray(Charsets.ISO_8859_1))
+                out.write(response.body)
+                out.flush()
+            }
+        } catch (e: IOException) {
+            // the client went away; nothing to do in a test server
+        }
+    }
+
+    override fun close() {
+        socket.close()
     }
 }
