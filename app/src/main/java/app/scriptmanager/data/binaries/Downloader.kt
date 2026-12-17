@@ -97,7 +97,8 @@ class Downloader(private val requireHttps: Boolean = true) {
         if (code == 206 && effectiveOffset > 0) {
             val range = CONTENT_RANGE.find(connection.getHeaderField("Content-Range").orEmpty())
             if (range != null && range.groupValues[1].toLong() == effectiveOffset) {
-                return Opened(connection, resumed = true, total = range.groupValues[2].toLongOrNull())
+                // Content-Range is "bytes <start>-<end>/<total>": the total is group 3, group 2 is the last byte.
+                return Opened(connection, resumed = true, total = range.groupValues[3].toLongOrNull())
             }
             connection.disconnect()
             throw DownloadException("The server returned an unexpected byte range.")
