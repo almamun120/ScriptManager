@@ -76,13 +76,18 @@ FFmpeg and FFprobe can share one package: each is tested and shown separately.
 
 ## What is and is not supplied by this repository
 
-- `.github/workflows/native-binaries.yml` builds **FFmpeg + FFprobe** (a minimal build: no external codec libraries,
-  no TLS) for the three ABIs and publishes them with `manifest.json`. It has **not been run by the author**; expect
-  to adjust it the first time.
-- **yt-dlp** is taken from the official yt-dlp GitHub release (URL and SHA-256 from its `SHA2-256SUMS` file).
-  It is a Python program, so it only works once a `python3` package exists.
-- **aria2c** and the **Python runtime** are not built here. Add packages built by you (or any source you trust)
-  to `native/extra-packages.json`, using the package format above; `make_manifest.py` merges them.
-  Both need an Android build: aria2c needs a TLS library and a CA bundle for https; Python needs a standalone
-  Android distribution (CPython supports Android since 3.13, see its `Android/` directory).
+Run the **Native binaries** workflow (Actions tab > Native binaries > Run workflow) once. It publishes the
+packages and `manifest.json` to the release `binaries`; until then the app shows "HTTP 404" in the Binary Manager.
+
+- **FFmpeg + FFprobe** (`native/build_ffmpeg.sh`): minimal build, no external codec libraries, no TLS, three ABIs.
+- **yt-dlp**: taken from the official yt-dlp GitHub release (URL and SHA-256 from its `SHA2-256SUMS` file).
+  It is a Python program and only works once the Python package below exists.
+- **aria2c** (`native/build_aria2c.sh`, experimental): static build with OpenSSL for https, no metalink, no c-ares,
+  three ABIs. `bin/aria2c` is a wrapper that passes the bundled CA bundle to `bin/aria2c.bin`.
+- **Python** (`native/build_python.sh`, experimental): CPython 3.13+ built with its own `Android/android.py`.
+  Only `arm64-v8a` and `x86_64` (CPython does not support 32-bit Android), so yt-dlp does not work on 32-bit phones.
+  Whether the resulting `python3` starts from a shell is proven only by the app's install test.
+- The build jobs are independent. A failed aria2c or Python job does not stop FFmpeg from being published;
+  the manifest lists whatever was built. Packages you built yourself go into `native/extra-packages.json`.
 - **FFplay** is not supported (needs SDL display and audio).
+- None of these builds have been run by the author.

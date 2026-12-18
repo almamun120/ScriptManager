@@ -1,9 +1,12 @@
 name: Native binaries
 
-# Builds FFmpeg/FFprobe for Android and publishes them, together with manifest.json,
-# as assets of one GitHub Release (default tag: "binaries"). The app downloads from that manifest:
+# Builds the Android tools and publishes them, together with manifest.json, as assets of one GitHub
+# Release (default tag: "binaries"). The app downloads from that manifest:
 #   https://github.com/<owner>/<repo>/releases/download/binaries/manifest.json
-# See docs/BINARY_PACKAGES.md. This workflow has not been run by the author.
+# See docs/BINARY_PACKAGES.md.
+#
+# The build jobs are independent. The manifest job runs even when one of them failed and lists what was built,
+# so a problem with aria2c or Python never blocks FFmpeg. The workflow still shows red for the failed job.
 
 on:
   workflow_dispatch:
@@ -12,6 +15,14 @@ on:
         description: FFmpeg release tag without the leading "n" (must exist as n<version> in FFmpeg/FFmpeg)
         required: true
         default: "7.1.1"
+      aria2_version:
+        description: aria2 release (must exist as release-<version> in aria2/aria2). Empty = skip aria2c
+        required: false
+        default: "1.37.0"
+      python_version:
+        description: CPython release (tag v<version>, 3.13 or newer). Empty = skip Python
+        required: false
+        default: "3.13.5"
       release_tag:
         description: Release tag that holds the packages and manifest.json
         required: true
@@ -34,21 +45,66 @@ jobs:
         run: bash native/build_ffmpeg.sh "${{ inputs.ffmpeg_version }}" "${{ matrix.abi }}" "$PWD/dist"
       - uses: actions/upload-artifact@v4
         with:
-          name: ffmpeg-${{ matrix.abi }}
+          name: pkg-ffmpeg-${{ matrix.abi }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  aria2c:
+    name: aria2c ${{ matrix.abi }}
+    if: ${{ inputs.aria2_version != '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build aria2c (experimental)
+        run: bash native/build_aria2c.sh "${{ inputs.aria2_version }}" "${{ matrix.abi }}" "$PWD/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-aria2c-${{ matrix.abi }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  python:
+    name: Python ${{ matrix.abi }}
+    if: ${{ inputs.python_version != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tools for CPython
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config zip \
+            libssl-dev zlib1g-dev libffi-dev libbz2-dev liblzma-dev libsqlite3-dev
+      - name: Build Python (experimental)
+        run: bash native/build_python.sh "${{ inputs.python_version }}" "${{ matrix.abi }}" "$PWD/dist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-python-${{ matrix.abi }}
           path: dist/*.zip
           if-no-files-found: error
 
   manifest:
     name: Publish packages and manifest
-    needs: ffmpeg
+    needs: [ffmpeg, aria2c, python]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: ffmpeg-*
+          pattern: pkg-*
           merge-multiple: true
           path: dist
+      - name: List packages
+        run: ls -l dist
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}

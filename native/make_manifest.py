@@ -2,7 +2,7 @@
 """Builds manifest.json for the app's Binary Manager (schema version 1).
 
 Sources:
-  * ffmpeg-<version>-<abi>.zip files found in --dist (built by build_ffmpeg.sh), published at
+  * ffmpeg-, aria2c- and python3-<version>-<abi>.zip files found in --dist (built by native/build_*.sh), published at
     https://github.com/<repo>/releases/download/<tag>/<file>
   * the latest official yt-dlp release (URL and SHA-256 from its SHA2-256SUMS asset)
   * --extra: a JSON list of ready-made package objects (aria2c, python3, ...), see docs/BINARY_PACKAGES.md
@@ -19,7 +19,16 @@ import sys
 import urllib.request
 
 ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
-FFMPEG_NAME = re.compile(r"^ffmpeg-(?P<version>[0-9A-Za-z.+_-]+)-(?P<abi>arm64-v8a|armeabi-v7a|x86_64)\.zip$")
+# <id>-<version>-<abi>.zip files built by build_ffmpeg.sh, build_aria2c.sh and build_python.sh
+BUILT_NAME = re.compile(
+    r"^(?P<id>ffmpeg|aria2c|python3)-(?P<version>[0-9A-Za-z.+_-]+)-(?P<abi>arm64-v8a|armeabi-v7a|x86_64)\.zip$"
+)
+# What each built package provides (paths inside the zip) and which extra files must be executable.
+BUILT_LAYOUT = {
+    "ffmpeg": ([("ffmpeg", "bin/ffmpeg"), ("ffprobe", "bin/ffprobe")], []),
+    "aria2c": ([("aria2c", "bin/aria2c")], ["bin/aria2c.bin"]),
+    "python3": ([("python3", "bin/python3")], ["bin/python3.bin"]),
+}
 SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -40,26 +49,24 @@ def sha256_of(path):
     return digest.hexdigest()
 
 
-def ffmpeg_packages(dist, repo, tag):
+def built_packages(dist, repo, tag):
     packages = []
     for name in sorted(os.listdir(dist)):
-        match = FFMPEG_NAME.match(name)
+        match = BUILT_NAME.match(name)
         if not match:
             continue
+        provides, executables = BUILT_LAYOUT[match.group("id")]
         path = os.path.join(dist, name)
         packages.append({
-            "id": "ffmpeg",
+            "id": match.group("id"),
             "version": match.group("version"),
             "abi": match.group("abi"),
             "url": "https://github.com/%s/releases/download/%s/%s" % (repo, tag, name),
             "sha256": sha256_of(path),
             "size": os.path.getsize(path),
             "format": "zip",
-            "provides": [
-                {"binary": "ffmpeg", "path": "bin/ffmpeg"},
-                {"binary": "ffprobe", "path": "bin/ffprobe"},
-            ],
-            "executables": [],
+            "provides": [{"binary": binary, "path": rel} for binary, rel in provides],
+            "executables": list(executables),
         })
     return packages
 
@@ -110,13 +117,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True, help="owner/name of the repository that hosts the release")
     parser.add_argument("--tag", required=True, help="release tag that holds the package files")
-    parser.add_argument("--dist", required=True, help="directory with ffmpeg-<version>-<abi>.zip files")
+    parser.add_argument("--dist", required=True, help="directory with ffmpeg-/aria2c-/python3-<version>-<abi>.zip files")
     parser.add_argument("--extra", default="", help="JSON file with additional package objects")
     parser.add_argument("--skip-ytdlp", action="store_true")
     parser.add_argument("--out", default="manifest.json")
     args = parser.parse_args()
 
-    packages = ffmpeg_packages(args.dist, args.repo, args.tag)
+    packages = built_packages(args.dist, args.repo, args.tag)
     if not args.skip_ytdlp:
         packages.append(ytdlp_package())
     packages.extend(load_extra(args.extra))

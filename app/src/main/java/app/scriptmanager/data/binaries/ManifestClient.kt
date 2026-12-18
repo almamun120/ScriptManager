@@ -11,6 +11,12 @@ class ManifestClient(private val requireHttps: Boolean = true) {
         val connection = Http.open(url, requireHttps, null)
         try {
             val code = connection.responseCode
+            if (code == 404) {
+                throw DownloadException(
+                    "The manifest server answered HTTP 404: no manifest is published at this address yet. " +
+                        "Run the \"Native binaries\" workflow in your GitHub repository, or set another manifest URL in Settings."
+                )
+            }
             if (code != 200) throw DownloadException("The manifest server answered HTTP $code.")
             Http.checkFinalUrl(connection, requireHttps)
             val bytes = connection.inputStream.use { input ->
