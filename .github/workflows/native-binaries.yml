@@ -98,7 +98,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare dist
+        run: mkdir -p dist
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: pkg-*
           merge-multiple: true
@@ -114,7 +117,11 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
               --title "Binary packages" \
               --notes "Packages and manifest.json used by the app's Binary Manager."
-          gh release upload "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+          if ls dist/*.zip > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            echo "::warning::No built packages. The manifest will list only yt-dlp."
+          fi
       - name: Build and upload manifest.json
         env:
           GH_TOKEN: ${{ github.token }}
