@@ -55,32 +55,33 @@ class TermuxProcess private constructor(
     companion object {
         lateinit var appContext: Context
 
+        // '§' stands for the shell's dollar sign: Kotlin would read a real one as its own variable.
         private val WRAPPER = """
-            exec 3<>/dev/tcp/127.0.0.1/"$1" || exit 97
-            echo "$2" >&3
-            eval "$3"
-            d=$(mktemp -d); printf '%s' "$4" > "$d/s.sh"; shift 4
-            mkfifo "$d/o" "$d/e"
-            (while IFS= read -r l || [ -n "$l" ]; do printf 'O %s\n' "$l" >&3; done < "$d/o") & a=$!
-            (while IFS= read -r l || [ -n "$l" ]; do printf 'E %s\n' "$l" >&3; done < "$d/e") & b=$!
-            mkdir -p "$HOME/ScriptManager" && cd "$HOME/ScriptManager"
+            exec 3<>/dev/tcp/127.0.0.1/"§1" || exit 97
+            echo "§2" >&3
+            eval "§3"
+            d=§(mktemp -d); printf '%s' "§4" > "§d/s.sh"; shift 4
+            mkfifo "§d/o" "§d/e"
+            (while IFS= read -r l || [ -n "§l" ]; do printf 'O %s\n' "§l" >&3; done < "§d/o") & a=§!
+            (while IFS= read -r l || [ -n "§l" ]; do printf 'E %s\n' "§l" >&3; done < "§d/e") & b=§!
+            mkdir -p "§HOME/ScriptManager" && cd "§HOME/ScriptManager"
             set -m
-            bash "$d/s.sh" "$@" < /dev/null > "$d/o" 2> "$d/e" &
-            p=$!
-            echo "P $p" >&3
+            bash "§d/s.sh" "§@" < /dev/null > "§d/o" 2> "§d/e" &
+            p=§!
+            echo "P §p" >&3
             (while read -r c <&3; do
-              case $c in
-                S) kill -STOP -- -$p ;;
-                C) kill -CONT -- -$p ;;
-                K) kill -TERM -- -$p; kill -CONT -- -$p; (sleep 3; kill -KILL -- -$p) 2>/dev/null & ;;
+              case §c in
+                S) kill -STOP -- -§p ;;
+                C) kill -CONT -- -§p ;;
+                K) kill -TERM -- -§p; kill -CONT -- -§p; (sleep 3; kill -KILL -- -§p) 2>/dev/null & ;;
               esac
-              echo "A $c" >&3
-            done) & r=$!
-            wait -f $p; code=$?
-            wait $a $b
-            echo "X $code" >&3
-            kill $r; rm -rf "$d"
-        """.trimIndent()
+              echo "A §c" >&3
+            done) & r=§!
+            wait -f §p; code=§?
+            wait §a §b
+            echo "X §code" >&3
+            kill §r; rm -rf "§d"
+        """.trimIndent().replace('§', '$')
 
         private fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
 
