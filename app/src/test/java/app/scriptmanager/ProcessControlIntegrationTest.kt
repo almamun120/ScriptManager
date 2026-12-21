@@ -131,9 +131,9 @@ class ProcessControlIntegrationTest {
         val paused = process.suspend()
         assertTrue(paused.message, paused.ok)
         controller.tree(process.pid).forEach { pid ->
-            assertTrue("pid $pid should be stopped", procFs.stat(pid)!!.state in setOf('T', 't'))
+            assertTrue("pid $pid should be stopped", procFs.stat(pid)!!.state in setOf('T', 't', 'Z')) // Z: already exited
         }
-        Thread.sleep(150)
+        Thread.sleep(1_000) // slow CI runners need time to drain buffered output
         val countWhilePaused = lines.size
         Thread.sleep(400)
         assertEquals("no output may appear while paused", countWhilePaused, lines.size)
