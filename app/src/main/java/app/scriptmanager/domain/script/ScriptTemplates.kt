@@ -18,6 +18,31 @@ object ScriptTemplates {
             """.trimIndent() + "\n"
         ),
         ScriptTemplate(
+            "FFmpeg video converter",
+            "Needs variables INPUT (file_picker), OUTPUT (text), CRF (number).",
+            """
+            ffmpeg -y -i {{INPUT}} -c:v libx264 -crf {{CRF}} {{OUTPUT}}
+            """.trimIndent() + "\n"
+        ),
+        ScriptTemplate(
+            "Python script",
+            "Needs variable NAME (text).",
+            """
+            python3 - <<'PY'
+            import os
+            print('Hello', os.environ.get('VAR_NAME', ''))
+            PY
+            """.trimIndent() + "\n"
+        ),
+        ScriptTemplate(
+            "Node.js build",
+            "Needs variable PROJECT (folder_picker) and Node.js in Termux.",
+            """
+            cd {{PROJECT}} || exit 1
+            npm install && npm run build
+            """.trimIndent() + "\n"
+        ),
+        ScriptTemplate(
             "Read profile variables",
             "Prints every VAR_ variable of the profile.",
             """

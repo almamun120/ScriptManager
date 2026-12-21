@@ -105,6 +105,7 @@ fun TerminalScreen(initialHistoryId: Long = -1L, viewModel: TerminalViewModel = 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
                 )
+                InputBar(viewModel::sendInput)
                 TerminalView(
                     lines = state.lines,
                     query = state.filter.query,
@@ -178,6 +179,18 @@ private fun HeaderLine(header: SessionHeader) {
             )
         }
         header.exitCode?.let { Text("Exit code $it", style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+@Composable
+private fun InputBar(onSend: (String) -> Unit) {
+    var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it }, singleLine = true,
+            label = { Text("Input for the script") }, modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = { onSend(text); text = "" }) { Text("Send") }
     }
 }
 

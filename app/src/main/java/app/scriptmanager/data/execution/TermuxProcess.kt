@@ -42,12 +42,13 @@ class TermuxProcess private constructor(
     private fun send(command: String): ProcessController.Result = try {
         acks.clear()
         socket.getOutputStream().apply { write("$command\n".toByteArray()); flush() }
-        if (acks.poll(5, TimeUnit.SECONDS) == command) ProcessController.Result(true)
+        if (acks.poll(5, TimeUnit.SECONDS) == command.substringBefore(' ')) ProcessController.Result(true)
         else ProcessController.Result(false, "Termux did not confirm the command.")
     } catch (e: IOException) {
         ProcessController.Result(false, "Lost the connection to Termux.")
     }
 
+    fun input(text: String) = send("I $text")
     fun suspend() = send("S")
     fun resume() = send("C")
     fun terminate() = send("K")
@@ -61,21 +62,23 @@ class TermuxProcess private constructor(
             echo "§2" >&3
             eval "§3"
             d=§(mktemp -d); printf '%s' "§4" > "§d/s.sh"; shift 4
-            mkfifo "§d/o" "§d/e"
+            mkfifo "§d/o" "§d/e" "§d/i"
+            exec 4<> "§d/i"
             (while IFS= read -r l || [ -n "§l" ]; do printf 'O %s\n' "§l" >&3; done < "§d/o") & a=§!
             (while IFS= read -r l || [ -n "§l" ]; do printf 'E %s\n' "§l" >&3; done < "§d/e") & b=§!
             mkdir -p "§HOME/ScriptManager" && cd "§HOME/ScriptManager"
             set -m
-            bash "§d/s.sh" "§@" < /dev/null > "§d/o" 2> "§d/e" &
+            bash "§d/s.sh" "§@" < "§d/i" > "§d/o" 2> "§d/e" &
             p=§!
             echo "P §p" >&3
-            (while read -r c <&3; do
+            (while IFS= read -r c <&3; do
               case §c in
+                "I "*) printf '%s\n' "§{c#I }" >&4 ;;
                 S) kill -STOP -- -§p ;;
                 C) kill -CONT -- -§p ;;
                 K) kill -TERM -- -§p; kill -CONT -- -§p; (sleep 3; kill -KILL -- -§p) 2>/dev/null & ;;
               esac
-              echo "A §c" >&3
+              echo "A §{c%% *}" >&3
             done) & r=§!
             wait -f §p; code=§?
             wait §a §b

@@ -12,6 +12,8 @@ import app.scriptmanager.domain.execution.LogStream
 import app.scriptmanager.domain.execution.SecretMasker
 import app.scriptmanager.domain.model.ExecutionState
 import app.scriptmanager.domain.model.WorkingDirMode
+import app.scriptmanager.domain.profile.ProfileRules
+import app.scriptmanager.domain.script.CommandTemplate
 import app.scriptmanager.domain.variables.ControlType
 import app.scriptmanager.domain.variables.FormEngine
 import app.scriptmanager.domain.variables.StageDirection
@@ -165,7 +167,12 @@ class ScriptEngine(
             if (!dirCheck.ok) throw StartFailure(dirCheck.message)
             workDir = dirCheck.directory ?: throw StartFailure("The working directory is not available.")
             if (!workDir.isDirectory && !workDir.mkdirs()) throw StartFailure("Cannot create the working directory ${workDir.path}.")
-            if (profile.workingDir.mode == WorkingDirMode.SAF) syncSafWorkDir = profile.workingDir.safUri
+            var changeDir = ""
+            if (profile.workingDir.mode == WorkingDirMode.SAF) {
+                val path = profile.workingDir.safUri?.let { SharedPath.of(it) }
+                    ?: throw StartFailure("Termux cannot use this working folder. Choose it again from Internal storage.")
+                changeDir = "cd '" + path.replace("'", "'\\''") + "' || exit 1\n"
+            }
 
             val script = scriptStore.scriptPath(profile.id, profile.scriptFilename)
             if (!script.isFile) throw StartFailure("The script file is missing.")
@@ -174,10 +181,12 @@ class ScriptEngine(
             runDir = File(paths.runsDir, "${profile.id}-${clock()}").also { it.mkdirs() }
             val homeDir = paths.profileHome(profile.id).also { it.mkdirs() }
             val formEnv = FormEngine.toEnvironment(defs, values).toMutableMap()
-            try {
-                stageVariables(defs, values, runDir, formEnv, stagedFolders)
-            } catch (e: StagingException) {
-                throw StartFailure(e.message ?: "Could not prepare the selected files.")
+            for (def in defs) {
+                if (def.control != ControlType.FILE_PICKER && def.control != ControlType.FOLDER_PICKER) continue
+                val value = formEnv[FormEngine.ENV_PREFIX + def.name] ?: continue
+                if (!value.startsWith("content://")) continue
+                formEnv[FormEngine.ENV_PREFIX + def.name] = SharedPath.of(value)
+                    ?: throw StartFailure("${def.label}: choose the file again from Internal storage, not from Recent or Downloads.")
             }
             val environment = ExecutionEnvironment.build(
                 inherited = inheritedEnvironment(),
@@ -210,7 +219,7 @@ class ScriptEngine(
             system(output, "Starting ${profile.name} with Termux bash")
 
             val process = try {
-                TermuxProcess.start(script.readText(), profile.args, profile.env + formEnv, masker) { output.append(it) }
+                TermuxProcess.start(changeDir + extraScripts(script) + CommandTemplate.apply(script.readText(), defs.map { it.name }.toSet(), FormEngine.ENV_PREFIX), profile.args, profile.env + formEnv, masker) { output.append(it) }
             } catch (e: IOException) {
                 updateHistory(s, ExecutionState.FAILED, exitCode = null, ended = true)
                 throw StartFailure("Could not start the script: ${e.message}")
@@ -220,7 +229,7 @@ class ScriptEngine(
             s.message = null
             updateHistory(s, s.state)
             publish(s)
-            system(output, "Process ${process.pid} started in Termux ~/ScriptManager")
+            system(output, "Process ${process.pid} started in Termux")
             ticker = scope.launch(Dispatchers.IO) {
                 while (isActive) {
                     delay(100)
@@ -254,6 +263,20 @@ class ScriptEngine(
             ticker?.cancel()
             output.close()
             runDir?.deleteRecursively()
+        }
+    }
+
+    /** Shell lines that recreate the profile's other script files in Termux, under $SCRIPTS. */
+    private fun extraScripts(main: File): String {
+        val files = main.parentFile?.listFiles().orEmpty().filter {
+            it.isFile && it.name != main.name && !it.name.startsWith(".") && it.name != "s.sh" &&
+                ProfileRules.FILENAME_REGEX.matches(it.name)
+        }
+        if (files.sumOf { it.length() } > 100_000) throw StartFailure("The extra scripts are too large (limit 100 KB).")
+        return "export SCRIPTS=\"\$(dirname \"\$0\")\"\n" + files.joinToString("") { file ->
+            val end = "SM_END_" + java.util.UUID.randomUUID().toString().replace("-", "")
+            val body = file.readText().removeSuffix("\n")
+            "cat > \"\$SCRIPTS\"/'" + file.name.replace("'", "'\\''") + "' <<'$end'\n$body\n$end\n"
         }
     }
 
@@ -339,6 +362,21 @@ class ScriptEngine(
             } finally {
                 s.controlBusy.set(false)
             }
+        }
+    }
+
+    /** Sends one line to the running script's standard input. */
+    fun sendInput(profileId: String, text: String) {
+        val s = synchronized(lock) { sessions[profileId] }
+        val process = s?.process
+        if (process == null || s.state != ExecutionState.RUNNING) {
+            _events.tryEmit("Input works only while a script is running.")
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            val result = process.input(text.replace("\n", " "))
+            if (result.ok) system(output(profileId), "Input sent")
+            else _events.tryEmit("${s.name}: ${result.message}")
         }
     }
 

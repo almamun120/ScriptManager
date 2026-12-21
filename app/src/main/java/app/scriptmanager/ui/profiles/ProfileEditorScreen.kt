@@ -143,6 +143,12 @@ fun ProfileEditorScreen(profileId: String?, onClose: () -> Unit) {
             errorText = fieldError("script")
         )
 
+        if (profileId != null) {
+            ExtraScripts(app.container.scriptStore.profileDir(profileId), state.scriptFilename)
+        } else {
+            Text("Save the profile once to add more scripts.", style = MaterialTheme.typography.bodySmall)
+        }
+
         Text("Execution settings", style = MaterialTheme.typography.titleMedium)
         EditorField(
             "Arguments (one per line)", state.argsText, fieldError("args"),
@@ -180,12 +186,9 @@ fun ProfileEditorScreen(profileId: String?, onClose: () -> Unit) {
             )
         }
 
-        Text("Variables (JSON)", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "A JSON array of variable definitions. Save, then open the profile to see the generated form. Scripts read values from VAR_<name> environment variables.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Text("Variables", style = MaterialTheme.typography.titleMedium)
+        VariableListEditor(state.variablesText) { v -> viewModel.edit { it.copy(variablesText = v) } }
+        Text("Advanced: JSON", style = MaterialTheme.typography.bodySmall)
         EditorField(
             "Variables", state.variablesText, fieldError("variables"),
             singleLine = false, minLines = 4, monospace = true

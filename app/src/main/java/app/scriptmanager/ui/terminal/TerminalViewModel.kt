@@ -166,6 +166,12 @@ class TerminalViewModel(
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TerminalUiState())
 
+    fun sendInput(text: String) {
+        val key = selected.value as? SessionKey.Live
+            ?: engine.runs.value.values.firstOrNull { it.state.isActive }?.let { SessionKey.Live(it.profileId) }
+        if (key != null) engine.sendInput(key.profileId, text)
+    }
+
     fun select(key: SessionKey) {
         selected.value = key
         autoScroll.value = true
