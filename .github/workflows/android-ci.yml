@@ -100,7 +100,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Check signing secrets
+      - name: Choose the signing key
+        id: key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -111,9 +112,11 @@ jobs:
           for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
-          if [ -n "$missing" ]; then
-            echo "::error title=Release signing impossible::Missing GitHub secrets:$missing. No release APK was built. The debug APK is unaffected."
-            exit 1
+          if [ -z "$missing" ]; then
+            echo "mode=secrets" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=temporary" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Temporary signing key::Missing GitHub secrets:$missing. The APK is signed with a temporary key created by this run. Every build gets a different key, so Android will not install it over an earlier build: uninstall the old app first. Add the four secrets (see the Generate signing keystore workflow) for a permanent key."
           fi
       - uses: actions/setup-java@v4
         with:
@@ -124,12 +127,32 @@ jobs:
           gradle-version: ${{ env.GRADLE_VERSION }}
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-      - name: Decode keystore
+      - name: Prepare the permanent keystore
+        if: steps.key.outputs.mode == 'secrets'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          echo "SIGNING_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Create a temporary keystore
+        if: steps.key.outputs.mode == 'temporary'
+        run: |
+          PASS="$(openssl rand -hex 16)"
+          echo "::add-mask::$PASS"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/temporary.keystore" -storetype PKCS12 \
+            -alias temporary -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=Script Manager temporary CI key" \
+            -storepass "$PASS" -keypass "$PASS" > /dev/null 2>&1
+          echo "SIGNING_STORE_FILE=$RUNNER_TEMP/temporary.keystore" >> "$GITHUB_ENV"
+          echo "SIGNING_STORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_ALIAS=temporary" >> "$GITHUB_ENV"
+          echo "SIGNING_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
       - name: Compute version
         id: version
         run: |
@@ -141,10 +164,6 @@ jobs:
           fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
       - name: Build signed release APK
-        env:
-          SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: >
           gradle assembleRelease --stacktrace
           -PversionName=${{ steps.version.outputs.name }}
@@ -162,10 +181,20 @@ jobs:
           "$APKSIGNER" verify --verbose --print-certs "$APK"
       - name: Name the APK
         run: |
+          SUFFIX="release"
+          if [ "${{ steps.key.outputs.mode }}" = "temporary" ]; then SUFFIX="release-TEMPORARY-KEY"; fi
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/ScriptManager-${{ steps.version.outputs.name }}-release.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/ScriptManager-${{ steps.version.outputs.name }}-${SUFFIX}.apk"
           sha256sum dist/*.apk | tee dist/SHA256SUMS-release.txt
-          { echo "### Signed release APK"; echo '```'; cat dist/SHA256SUMS-release.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Release APK (signed)"
+            if [ "${{ steps.key.outputs.mode }}" = "temporary" ]; then
+              echo "Signed with a TEMPORARY key made by this run. Uninstall any earlier build before installing it. It cannot update an app that was signed with another key."
+            else
+              echo "Signed with the permanent key from the repository secrets."
+            fi
+            echo '```'; cat dist/SHA256SUMS-release.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: ScriptManager-release-apk
@@ -173,9 +202,10 @@ jobs:
           if-no-files-found: error
       - name: Remove keystore
         if: always()
-        run: rm -f "$RUNNER_TEMP/release.keystore"
+        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/temporary.keystore"
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        # Only with the permanent key: an APK with a throw-away key must not be published as a release.
+        if: startsWith(github.ref, 'refs/tags/v') && steps.key.outputs.mode == 'secrets'
         uses: softprops/action-gh-release@v2
         with:
           files: |

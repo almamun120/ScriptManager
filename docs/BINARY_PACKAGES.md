@@ -79,15 +79,22 @@ FFmpeg and FFprobe can share one package: each is tested and shown separately.
 Run the **Native binaries** workflow (Actions tab > Native binaries > Run workflow) once. It publishes the
 packages and `manifest.json` to the release `binaries`; until then the app shows "HTTP 404" in the Binary Manager.
 
-- **FFmpeg + FFprobe** (`native/build_ffmpeg.sh`): minimal build, no external codec libraries, no TLS, three ABIs.
-- **yt-dlp**: taken from the official yt-dlp GitHub release (URL and SHA-256 from its `SHA2-256SUMS` file).
-  It is a Python program and only works once the Python package below exists.
-- **aria2c** (`native/build_aria2c.sh`, experimental): static build with OpenSSL for https, no metalink, no c-ares,
-  three ABIs. `bin/aria2c` is a wrapper that passes the bundled CA bundle to `bin/aria2c.bin`.
-- **Python** (`native/build_python.sh`, experimental): CPython 3.13+ built with its own `Android/android.py`.
-  Only `arm64-v8a` and `x86_64` (CPython does not support 32-bit Android), so yt-dlp does not work on 32-bit phones.
-  Whether the resulting `python3` starts from a shell is proven only by the app's install test.
-- The build jobs are independent. A failed aria2c or Python job does not stop FFmpeg from being published;
-  the manifest lists whatever was built. Packages you built yourself go into `native/extra-packages.json`.
+- **Source of the binaries: the Termux package repository** (`packages.termux.dev`, `termux-main`).
+  `native/termux_repack.py` reads the repository index for each ABI, resolves the dependencies, downloads the
+  `.deb` files, verifies each one against the SHA256 in the index, unpacks them, and writes
+  `<id>-<version>-<abi>.zip`. Packages: `ffmpeg` (FFmpeg + FFprobe), `aria2c`, `python3`, `busybox`.
+- **Launchers.** Termux binaries search their libraries under `/data/data/com.termux/files/usr/lib`, which does
+  not exist in this app. Each tool therefore gets a small `bin/<name>` launcher script that sets
+  `LD_LIBRARY_PATH`, `SSL_CERT_FILE` (and `PYTHONHOME` for Python) and starts `bin/<name>.bin`.
+  Anything a tool reads from another hard-coded Termux path will not be found. The app marks a tool installed
+  only after its own version test succeeds, so a package that does not work on a device is shown as failed.
+- **yt-dlp** comes from the official yt-dlp GitHub release (URL and SHA-256 from its `SHA2-256SUMS`). It is a
+  Python program and needs the `python3` package.
 - **FFplay** is not supported (needs SDL display and audio).
-- None of these builds have been run by the author.
+- The jobs are independent per ABI; a failed package or ABI does not stop the others from being published.
+- Licences: the Termux builds (FFmpeg with GPL libraries such as x264, aria2, BusyBox, Python) are free
+  software. If you publish them in a release you take on the source-code obligations of those licences.
+- `native/build_ffmpeg.sh`, `build_aria2c.sh` and `build_python.sh` are the older build-from-source route. They
+  are not used by the workflow any more and have never been run.
+- None of this has been run against the real repository by the author; `native/test_termux_repack.py` tests the
+  script offline against a fake repository.
