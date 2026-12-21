@@ -74,7 +74,7 @@ class ScriptEngine(
     private class Session(val profileId: String) {
         @Volatile var name: String = profileId
         @Volatile var state: ExecutionState = ExecutionState.STARTING
-        @Volatile var process: ScriptProcess? = null
+        @Volatile var process: TermuxProcess? = null
         @Volatile var stopRequested = false
         @Volatile var history: ExecutionHistoryEntity? = null
         @Volatile var startedAt: Long? = null
@@ -167,7 +167,6 @@ class ScriptEngine(
             if (!workDir.isDirectory && !workDir.mkdirs()) throw StartFailure("Cannot create the working directory ${workDir.path}.")
             if (profile.workingDir.mode == WorkingDirMode.SAF) syncSafWorkDir = profile.workingDir.safUri
 
-            val shell = runtime.resolve()
             val script = scriptStore.scriptPath(profile.id, profile.scriptFilename)
             if (!script.isFile) throw StartFailure("The script file is missing.")
             if (s.stopRequested) throw StartFailure("Stopped before it started.")
@@ -208,13 +207,10 @@ class ScriptEngine(
             s.history = history
             s.startedAt = startedAt
             output.reset(logFile)
-            system(output, "Starting ${profile.name} with ${shell.label}")
+            system(output, "Starting ${profile.name} with Termux bash")
 
             val process = try {
-                ScriptProcess.start(
-                    LaunchSpec(shell.command + script.absolutePath + profile.args, workDir, environment, masker),
-                    controller
-                ) { output.append(it) }
+                TermuxProcess.start(script.readText(), profile.args, profile.env + formEnv, masker) { output.append(it) }
             } catch (e: IOException) {
                 updateHistory(s, ExecutionState.FAILED, exitCode = null, ended = true)
                 throw StartFailure("Could not start the script: ${e.message}")
@@ -224,7 +220,7 @@ class ScriptEngine(
             s.message = null
             updateHistory(s, s.state)
             publish(s)
-            system(output, "Process ${process.pid} started in ${workDir.absolutePath}")
+            system(output, "Process ${process.pid} started in Termux ~/ScriptManager")
             ticker = scope.launch(Dispatchers.IO) {
                 while (isActive) {
                     delay(100)

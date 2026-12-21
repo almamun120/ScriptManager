@@ -16,6 +16,7 @@ class ScriptManagerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.scriptmanager.data.execution.TermuxProcess.appContext = applicationContext
         container = AppContainer(this)
         applicationScope.launch {
             container.appPaths.ensureLayout()

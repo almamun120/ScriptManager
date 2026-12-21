@@ -14,6 +14,7 @@ import app.scriptmanager.ui.theme.ScriptManagerTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestPermissions(arrayOf("com.termux.permission.RUN_COMMAND"), 1)
         enableEdgeToEdge()
         setContent {
             val viewModel: AppViewModel = appViewModel()
