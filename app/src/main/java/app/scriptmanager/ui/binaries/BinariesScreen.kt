@@ -34,7 +34,7 @@ import java.io.IOException
 private class Tool(val name: String, val install: String)
 
 private val TOOLS = listOf(
-    Tool("yt-dlp", "pkg install -y python && pip install -U yt-dlp"),
+    Tool("yt-dlp", "pkg install -y python nodejs && pip install -U 'yt-dlp[default]'"),
     Tool("ffmpeg", "pkg install -y ffmpeg"),
     Tool("ffprobe", "pkg install -y ffmpeg"),
     Tool("aria2c", "pkg install -y aria2"),
@@ -93,6 +93,7 @@ fun BinariesScreen() {
         Text("Termux tools", style = MaterialTheme.typography.headlineMedium)
         Button(onClick = { run() }, enabled = !busy) { Text("Refresh") }
         if (message.isNotEmpty()) Text(message)
+        SetupGuide()
         SectionCard("Add a tool") {
             OutlinedTextField(
                 value = newName, onValueChange = { newName = it.trim() }, singleLine = true,
