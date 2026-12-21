@@ -196,26 +196,6 @@ fun SettingsScreen(viewModel: SettingsViewModel = appViewModel()) {
             }
         }
 
-        SectionCard("Binary downloads") {
-            var urlText by remember(settings.binaryManifestUrl) { mutableStateOf(settings.binaryManifestUrl) }
-            OutlinedTextField(
-                value = urlText,
-                onValueChange = { urlText = it },
-                label = { Text("Binary manifest URL (https, empty = built-in default)") },
-                singleLine = true,
-                isError = state.manifestUrlError != null,
-                supportingText = { state.manifestUrlError?.let { Text(it) } },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Button(onClick = { viewModel.saveManifestUrl(urlText) }) { Text("Save") }
-            SwitchRow(
-                title = "Check for updates automatically",
-                subtitle = "Requires internet access",
-                checked = settings.autoUpdateCheck,
-                onCheckedChange = viewModel::setAutoUpdateCheck
-            )
-        }
-
         SectionCard("Logging") {
             SwitchRow(
                 title = "Timestamps in logs",

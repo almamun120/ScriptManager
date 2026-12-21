@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class AppDestination(val route: String, val label: String, val icon: ImageVector) {
     Home("home", "Home", Icons.Filled.Home),
     Profiles("profiles", "Profiles", Icons.AutoMirrored.Filled.List),
-    Binaries("binaries", "Binaries", Icons.Filled.Build),
+    Binaries("binaries", "Tools", Icons.Filled.Build),
     Terminal("terminal", "Terminal", Icons.Filled.PlayArrow),
     History("history", "History", Icons.Filled.DateRange),
     Settings("settings", "Settings", Icons.Filled.Settings)

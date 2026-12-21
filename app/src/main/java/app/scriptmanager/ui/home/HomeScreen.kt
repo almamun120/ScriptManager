@@ -73,11 +73,6 @@ fun HomeScreen(viewModel: HomeViewModel = appViewModel()) {
             }
         }
         item {
-            SectionCard("Binaries") {
-                state.binaries.forEach { BinaryRow(it) }
-            }
-        }
-        item {
             SectionCard("Recent profiles") {
                 if (state.recentProfiles.isEmpty()) {
                     Text("No profiles yet.", style = MaterialTheme.typography.bodyMedium)
