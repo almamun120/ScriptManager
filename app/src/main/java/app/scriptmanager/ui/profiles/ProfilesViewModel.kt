@@ -83,7 +83,7 @@ class ProfilesViewModel(
         viewModelScope.launch { engine.events.collect { text -> transient.update { it.copy(message = text) } } }
     }
 
-    fun play(id: String) = engine.play(id)
+    fun play(id: String, values: Map<String, String>? = null) = engine.play(id, values)
     fun push(id: String) = engine.push(id)
     fun end(id: String) = engine.end(id)
 

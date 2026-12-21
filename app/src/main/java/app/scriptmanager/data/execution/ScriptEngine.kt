@@ -145,7 +145,6 @@ class ScriptEngine(
         try {
             val profile = repository.load(s.profileId) ?: throw StartFailure("The profile no longer exists.")
             s.name = profile.name
-            if (!profile.enabled) throw StartFailure("The profile is disabled.")
             val parsed = VariableParser.parse(profile.variables)
             if (parsed.hasErrors) throw StartFailure("Fix the variable definitions in the editor first.")
             val defs = parsed.defs

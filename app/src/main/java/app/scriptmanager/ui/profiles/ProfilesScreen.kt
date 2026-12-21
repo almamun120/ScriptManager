@@ -67,6 +67,8 @@ fun ProfilesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var exportTarget by remember { mutableStateOf<String?>(null) }
+    val prefs = remember { context.getSharedPreferences("card_form", android.content.Context.MODE_PRIVATE) }
+    val cardValues = remember { mutableMapOf<String, Map<String, String>>() }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.onImportFileChosen { context.contentResolver.openInputStream(uri) }
@@ -143,12 +145,13 @@ fun ProfilesScreen(
                 ProfileCard(
                     profile = profile,
                     runState = state.runs[profile.id]?.state ?: ExecutionState.IDLE,
-                    onPlay = { viewModel.play(profile.id) },
+                    onPlay = { viewModel.play(profile.id, cardValues[profile.id]?.takeIf { it.isNotEmpty() }) },
+                    formStore = prefs,
+                    onValues = { cardValues[profile.id] = it },
                     onPush = { viewModel.push(profile.id) },
                     onEnd = { viewModel.end(profile.id) },
                     onOpen = { onOpen(profile.id) },
                     onEdit = { onEdit(profile.id) },
-                    onToggleEnabled = { viewModel.setEnabled(profile.id, it) },
                     onDuplicate = { viewModel.duplicate(profile.id) },
                     onExport = {
                         exportTarget = profile.id
@@ -229,12 +232,14 @@ private fun ProfileCard(
     onEnd: () -> Unit,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
-    onToggleEnabled: (Boolean) -> Unit,
+    formStore: android.content.SharedPreferences,
+    onValues: (Map<String, String>) -> Unit,
     onDuplicate: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var showForm by remember { mutableStateOf(formStore.getBoolean(profile.id, false)) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -262,7 +267,10 @@ private fun ProfileCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(checked = profile.enabled, onCheckedChange = onToggleEnabled)
+            Switch(checked = showForm, onCheckedChange = {
+                showForm = it
+                formStore.edit().putBoolean(profile.id, it).apply()
+            })
             Column {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "More actions")
@@ -282,9 +290,10 @@ private fun ProfileCard(
         ) {
             StateChip(runState)
         }
+        if (showForm) CardForm(profile.id, profile, onValues)
         RunControls(
             state = runState,
-            profileEnabled = profile.enabled,
+            profileEnabled = true,
             onPlay = onPlay,
             onPush = onPush,
             onEnd = onEnd,

@@ -110,7 +110,7 @@ fun ProfileDetailScreen(profileId: String, onEdit: () -> Unit, onBack: () -> Uni
         }
         RunControls(
             state = runState,
-            profileEnabled = profile.enabled,
+            profileEnabled = true,
             onPlay = viewModel::play,
             onPush = viewModel::push,
             onEnd = viewModel::end

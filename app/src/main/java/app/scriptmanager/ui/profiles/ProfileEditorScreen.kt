@@ -127,10 +127,6 @@ fun ProfileEditorScreen(profileId: String?, onClose: () -> Unit) {
         EditorField("Category (optional)", state.category, fieldError("category")) { v ->
             viewModel.edit { it.copy(category = v) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Enabled", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(checked = state.enabled, onCheckedChange = { v -> viewModel.edit { it.copy(enabled = v) } })
-        }
 
         Text("Script (shell)", style = MaterialTheme.typography.titleMedium)
         EditorField("Script file name", state.scriptFilename, fieldError("script_filename")) { v ->
